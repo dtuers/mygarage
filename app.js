@@ -102,7 +102,7 @@ function viewHome(){
   const list=S.machines.map(m=>{const nx=nextRem(m);return `<div class="card" data-act="machine" data-id="${m.id}"><div class="cimg">${pic(m.photo,kIcon(m.kind))}</div><div class="crow"><div><div class="h">${esc(m.name)}</div><div class="cap">${ic(kIcon(m.kind),13)}${m.kind} • ${m.notes.length} ${plural(m.notes.length)}</div></div>${nx?`<span class="badge">${ic('bell',12)}${fd(nx)}</span>`:''}</div></div>`}).join('');
   
   // Tlačítko pro povolení notifikací (zobrazí se pouze v standalone režimu)
-  const notifButton = standalone ? `
+  const notifButton = true ? `
     <div class="grp" style="margin: 20px 16px;">
       <div class="rows">
         <button class="row link" data-act="ask-notif" style="justify-content:center;font-weight:600; background: #e8f0fe; color: #007aff; border-radius: 12px;">
