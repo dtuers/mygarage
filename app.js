@@ -129,10 +129,44 @@ function viewGallery(){const it=allImages();
 }
 function viewSettings(){
   return nav('Nastavení',{large:1})+`<div style="padding-top:8px">
-  <div class="grp"><h6>Účet</h6><div class="rows"><div class="row"><span class="t">${esc(AuthState.user?.email || 'Nepřihlášen')}</span></div><button class="row link" data-act="logout" style="color:var(--red);justify-content:center;font-weight:600;">${ic('x',20)}Odhlásit se</button></div></div>
-  <div class="grp"><h6>Záloha</h6><div class="rows"><button class="row link" data-act="backup">${ic('up',22)}Zálohovat do souboru</button><button class="row link" data-act="restore">${ic('down',22)}Obnovit ze zálohy</button></div><div class="f">Záloha obsahuje všechny stroje, poznámky i fotky v jednom souboru. Po klepnutí vyber „Uložit do Souborů" → iCloud Drive.</div></div>
-  <div class="grp"><h6>Přehled</h6><div class="rows"><div class="row"><span class="t">Stroje</span><span class="v">${S.machines.length}</span></div><div class="row"><span class="t">Poznámky</span><span class="v">${S.machines.reduce((a,m)=>a+m.notes.length,0)}</span></div><div class="row"><span class="t">Fotky</span><span class="v">${allImages().length}</span></div></div></div>
-  <div class="grp"><div class="f">Data i fotky jsou uložené jen v tomto telefonu, v úložišti aplikace – nepůjdou do Fotek a nikam se neodesílají. Doporučuji čas od času zálohovat.</div></div></div>`;
+  <div class="grp">
+    <h6>Účet</h6>
+    <div class="rows">
+      <div class="row"><span class="t">${esc(AuthState.user?.email || 'Nepřihlášen')}</span></div>
+      <button class="row link" data-act="logout" style="color:var(--red);justify-content:center;font-weight:600;">${ic('x',20)}Odhlásit se</button>
+    </div>
+  </div>
+
+  <div class="grp">
+    <h6>Oznámení</h6>
+    <div class="rows">
+      <button class="row link" data-act="ask-notif" style="justify-content:center;font-weight:600;">${ic('bell',20)}Povolit oznámení</button>
+    </div>
+    <div class="f">Po klepnutí se zobrazí systémové okno pro povolení push oznámení.</div>
+  </div>
+  
+  <div class="grp">
+    <h6>Záloha</h6>
+    <div class="rows">
+      <button class="row link" data-act="backup">${ic('up',22)}Zálohovat do souboru</button>
+      <button class="row link" data-act="restore">${ic('down',22)}Obnovit ze zálohy</button>
+    </div>
+    <div class="f">Záloha obsahuje všechny stroje, poznámky i fotky v jednom souboru. Po klepnutí vyber „Uložit do Souborů" → iCloud Drive.</div>
+  </div>
+  
+  <div class="grp">
+    <h6>Přehled</h6>
+    <div class="rows">
+      <div class="row"><span class="t">Stroje</span><span class="v">${S.machines.length}</span></div>
+      <div class="row"><span class="t">Poznámky</span><span class="v">${S.machines.reduce((a,m)=>a+m.notes.length,0)}</span></div>
+      <div class="row"><span class="t">Fotky</span><span class="v">${allImages().length}</span></div>
+    </div>
+  </div>
+  
+  <div class="grp">
+    <div class="f">Data i fotky jsou uložené jen v tomto telefonu, v úložišti aplikace – nepůjdou do Fotek a nikam se neodesílají. Doporučuji čas od času zálohovat.</div>
+  </div>
+</div>`;
 }
 function page(){const t=S.stack[S.stack.length-1];
   if(t){if(t.t==='m')return viewMachine(t.id);if(t.t==='n')return viewNote(t.m,t.id)}
@@ -248,7 +282,7 @@ document.addEventListener('click',async e=>{
     return;
   }
   
-  // OPRAVENO: Tlačítko pro odhlášení
+  // LOGIKA PRO ODHLÁŠENÍ
   if(e.target.dataset.act==='logout'){
     if(confirm('Odhlásit se?')){ 
         await window.supabase.auth.signOut(); 
@@ -258,6 +292,19 @@ document.addEventListener('click',async e=>{
         db.transaction(['kv', 'img'], 'readwrite').objectStore('kv').clear();
         db.transaction(['kv', 'img'], 'readwrite').objectStore('img').clear();
         render(); 
+    }
+    return;
+  }
+
+  // LOGIKA PRO POVOLENÍ OZNÁMENÍ
+  if(e.target.dataset.act==='ask-notif'){
+    if (window.OneSignalDeferred) {
+      OneSignalDeferred.push(function(OneSignal) {
+        OneSignal.Notifications.requestPermission();
+      });
+      toast('Zkontrolujte systémové okno pro povolení oznámení.');
+    } else {
+      toast('OneSignal se ještě nenačetl. Zkuste to za chvíli.');
     }
     return;
   }
