@@ -1,5 +1,5 @@
 'use strict';
-/* ===== Moje garáž – PWA. Data i fotky zůstávají v telefonu (IndexedDB), nikdy ve Fotkách. ===== */
+/* ===== Moje garáž – PWA s přihlášením přes Supabase ===== */
 const KINDS=[['Auto','car'],['Sekačka','leaf'],['Pila','hammer'],['Nářadí','tools'],['Kolo','bike'],['Jiné','gear']];
 const ic=(n,s=22)=>{const P={
 car:'<path d="M5 11l1.5-4.5A2 2 0 0 1 8.400 5h7.200a2 2 0 0 1 1.900 1.500L19 11h1a1 1 0 0 1 1 1v5h-2v1.500a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V17H8v1.500a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V17H3v-5a1 1 0 0 1 1-1z" fill="currentColor"/>',
@@ -35,17 +35,11 @@ const fdt=d=>new Date(d).toLocaleString('cs-CZ',{day:'numeric',month:'short',yea
 const plural=n=>n===1?'poznámka':n>=2&&n<=4?'poznámky':'poznámek';
 const loc=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16)};
 
-// Přidej k ostatním konstantám
-const AuthState = { 
-    user: null, 
-    isLoginView: true, 
-    error: '', 
-    loading: false 
-};
-/* ===== úložiště: IndexedDB (JSON + fotky jako soubory/Blob) ===== */
+/* ===== úložiště ===== */
 const dbp=new Promise((res,rej)=>{const r=indexedDB.open('garaz',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('img')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const tx=async(st,mode,fn)=>{const d=await dbp;return new Promise((res,rej)=>{const t=d.transaction(st,mode);const q=fn(t.objectStore(st));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
 const S={tab:'home',stack:[],machines:[],sheet:null,as:null,viewer:null,zoom:false};
+const AuthState = { user: null, isLoginView: true, error: '', loading: false };
 const urls={};
 const save=()=>tx('kv','readwrite',s=>s.put(JSON.stringify(S.machines),'machines'));
 const putImg=(n,b)=>tx('img','readwrite',s=>s.put(b,n));
@@ -71,6 +65,38 @@ const blobToData=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.re
 /* ===== obrazovky ===== */
 const nav=(title,{back,right='',large}={})=>`<div class="nav"><div class="bar">${back?`<button class="back" data-act="back">${ic('back',22)}Zpět</button>`:'<span></span>'}${large?'':`<b>${esc(title)}</b>`}<span>${right}</span></div>${large?`<div class="big">${esc(title)}</div>`:''}</div>`;
 const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+
+function viewAuth(){
+  const isLogin = AuthState.isLoginView;
+  return `
+  <div class="auth" style="padding: 40px 20px; max-width: 400px; margin: 0 auto; text-align: center; height: 100%; display: flex; flex-direction: column; justify-content: center;">
+    <div class="auth-logo" style="color: #007aff; margin-bottom: 20px; display: flex; justify-content: center;">${ic('car', 64)}</div>
+    <h1 style="font-size: 28px; margin-bottom: 8px;">Moje garáž</h1>
+    <p class="auth-sub" style="color: #8e8e93; margin-bottom: 30px;">
+        ${isLogin ? 'Přihlaste se ke svému účtu' : 'Vytvořte si nový účet'}
+    </p>
+    
+    <div class="auth-form" style="display: flex; flex-direction: column; gap: 16px;">
+      <input type="email" id="auth-email" placeholder="E-mail" autocomplete="email" required 
+             style="padding: 14px; border: 1px solid #e5e5ea; border-radius: 12px; font-size: 17px; outline: none; width: 100%; box-sizing: border-box;">
+      <input type="password" id="auth-password" placeholder="Heslo (min. 6 znaků)" autocomplete="${isLogin ? 'current-password' : 'new-password'}" required minlength="6"
+             style="padding: 14px; border: 1px solid #e5e5ea; border-radius: 12px; font-size: 17px; outline: none; width: 100%; box-sizing: border-box;">
+      
+      ${AuthState.error ? `<div class="auth-error" style="color: #ff3b30; font-size: 14px; text-align: left;">${esc(AuthState.error)}</div>` : ''}
+      
+      <button class="btn" id="auth-submit" ${AuthState.loading ? 'disabled' : ''} style="margin-top: 10px; width: 100%; box-sizing: border-box; padding: 14px; border-radius: 12px; font-weight: 600;">
+        ${AuthState.loading ? 'Zpracovávám…' : (isLogin ? 'Přihlásit se' : 'Zaregistrovat se')}
+      </button>
+    </div>
+    
+    <p class="auth-switch" style="margin-top: 20px; color: #8e8e93; font-size: 15px;">
+      ${isLogin ? 'Nemáte účet?' : 'Již máte účet?'}
+      <a href="#" id="auth-toggle" style="color: #007aff; text-decoration: none; font-weight: 600;">
+        ${isLogin ? 'Zaregistrujte se' : 'Přihlaste se'}
+      </a>
+    </p>
+  </div>`;
+}
 
 function viewHome(){
   const list=S.machines.map(m=>{const nx=nextRem(m);return `<div class="card" data-act="machine" data-id="${m.id}"><div class="cimg">${pic(m.photo,kIcon(m.kind))}</div><div class="crow"><div><div class="h">${esc(m.name)}</div><div class="cap">${ic(kIcon(m.kind),13)}${m.kind} • ${m.notes.length} ${plural(m.notes.length)}</div></div>${nx?`<span class="badge">${ic('bell',12)}${fd(nx)}</span>`:''}</div></div>`}).join('');
@@ -103,7 +129,8 @@ function viewGallery(){const it=allImages();
 }
 function viewSettings(){
   return nav('Nastavení',{large:1})+`<div style="padding-top:8px">
-  <div class="grp"><h6>Záloha</h6><div class="rows"><button class="row link" data-act="backup">${ic('up',22)}Zálohovat do souboru</button><button class="row link" data-act="restore">${ic('down',22)}Obnovit ze zálohy</button></div><div class="f">Záloha obsahuje všechny stroje, poznámky i fotky v jednom souboru. Po klepnutí vyber „Uložit do Souborů“ → iCloud Drive.</div></div>
+  <div class="grp"><h6>Účet</h6><div class="rows"><div class="row"><span class="t">${esc(AuthState.user?.email || 'Nepřihlášen')}</span></div><button class="row link" data-act="logout" style="color:var(--red);justify-content:center;">${ic('x',20)}Odhlásit se</button></div></div>
+  <div class="grp"><h6>Záloha</h6><div class="rows"><button class="row link" data-act="backup">${ic('up',22)}Zálohovat do souboru</button><button class="row link" data-act="restore">${ic('down',22)}Obnovit ze zálohy</button></div><div class="f">Záloha obsahuje všechny stroje, poznámky i fotky v jednom souboru. Po klepnutí vyber „Uložit do Souborů" → iCloud Drive.</div></div>
   <div class="grp"><h6>Přehled</h6><div class="rows"><div class="row"><span class="t">Stroje</span><span class="v">${S.machines.length}</span></div><div class="row"><span class="t">Poznámky</span><span class="v">${S.machines.reduce((a,m)=>a+m.notes.length,0)}</span></div><div class="row"><span class="t">Fotky</span><span class="v">${allImages().length}</span></div></div></div>
   <div class="grp"><div class="f">Data i fotky jsou uložené jen v tomto telefonu, v úložišti aplikace – nepůjdou do Fotek a nikam se neodesílají. Doporučuji čas od času zálohovat.</div></div></div>`;
 }
@@ -111,6 +138,7 @@ function page(){const t=S.stack[S.stack.length-1];
   if(t){if(t.t==='m')return viewMachine(t.id);if(t.t==='n')return viewNote(t.m,t.id)}
   return {home:viewHome,rem:viewRem,gal:viewGallery,set:viewSettings}[S.tab]();}
 const sec=(h,b,f='')=>`<div class="grp"><h6>${h}</h6><div class="rows">${b}</div>${f?`<div class="f">${f}</div>`:''}</div>`;
+
 function sheetHTML(){const s=S.sheet;if(!s)return'';const d=s.d;let b,ok;
   if(s.k==='m'){ok=d.name.trim();
     b=`<div class="pbox" style="margin-top:6px">${pic(d.photo,kIcon(d.kind),60)}<button class="pbtn" data-act="pickM">${ic('cam',16)}${d.photo?'Změnit':'Přidat fotku'}</button></div>
@@ -124,7 +152,13 @@ function sheetHTML(){const s=S.sheet;if(!s)return'';const d=s.d;let b,ok;
   const title=s.k==='m'?(d.id?'Upravit stroj':'Nový stroj'):(d.nid?'Upravit poznámku':'Nová poznámka');
   return `<div class="ov"><div class="sheet"><div class="bar"><button data-act="cancel">Zrušit</button><b>${title}</b><button class="ok ${ok?'':'dis'}" id="ok" data-act="ok">Uložit</button></div><div class="sc">${b}</div></div></div>`;
 }
+
 function render(){
+  if (!AuthState.user) {
+    document.getElementById('app').innerHTML = viewAuth();
+    return; 
+  }
+
   const old=document.querySelector('.page'),st=old?old.scrollTop:0,so=document.querySelector('.sc'),ss=so?so.scrollTop:0;
   const tabs=[['home','home','Home'],['rem','bell','Notifikace'],['gal','photos','Obrázky'],['set','cog','Nastavení']];
   $app.innerHTML=`<div class="page">${page()}</div><div class="tabs">${tabs.map(t=>`<button class="tab ${S.tab===t[0]?'on':''}" data-act="tab" data-id="${t[0]}">${ic(t[1],26)}${t[2]}</button>`).join('')}</div>`
@@ -172,7 +206,38 @@ async function restore(file){try{const j=JSON.parse(await file.text());if(!Array
   S.machines=j.machines;S.stack=[];await save();render();toast('Data byla obnovena')}catch(e){toast('Neplatný soubor zálohy')}}
 $('#restore').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)restore(f)};
 
-document.addEventListener('click',async e=>{const el=e.target.closest('[data-act]');if(!el)return;
+document.addEventListener('click',async e=>{
+  // === AUTH LOGIKA ===
+  if(e.target.id==='auth-toggle'){
+    e.preventDefault(); AuthState.isLoginView=!AuthState.isLoginView; AuthState.error=''; render(); return;
+  }
+  if(e.target.id==='auth-submit'){
+    e.preventDefault();
+    const email=document.getElementById('auth-email').value, password=document.getElementById('auth-password').value;
+    if(!email||!password){AuthState.error='Zadejte e-mail a heslo';render();return;}
+    AuthState.loading=true; AuthState.error=''; render();
+    let result = AuthState.isLoginView ? await window.supabase.auth.signInWithPassword({email,password}) : await window.supabase.auth.signUp({email,password});
+    AuthState.loading=false;
+    if(result.error){ AuthState.error=result.error.message; render(); }
+    else {
+      if(!AuthState.isLoginView && !result.data.session){
+        AuthState.error='Registrace úspěšná! Zkontrolujte e-mail a potvrďte registraci.'; AuthState.isLoginView=true; render();
+      } else {
+        AuthState.user=result.data.user;
+        if (window.OneSignalDeferred) { OneSignalDeferred.push(function(OneSignal) { OneSignal.login(result.data.user.id); }); }
+        const j = await tx('kv','readonly',s=>s.get('machines')); if (j) S.machines = JSON.parse(j);
+        render();
+      }
+    }
+    return;
+  }
+  if(e.target.dataset.act==='logout'){
+    if(confirm('Odhlásit se?')){ await window.supabase.auth.signOut(); AuthState.user=null; S.machines=[]; render(); }
+    return;
+  }
+
+  // === PŮVODNÍ LOGIKA ===
+  const el=e.target.closest('[data-act]');if(!el)return;
   const a=el.dataset.act,id=el.dataset.id,mid=el.dataset.m,d=S.sheet&&S.sheet.d;
   if(a==='asx'){if(e.target!==el&&el.classList.contains('ov'))return;S.as=null;return render()}
   if(a==='asi'){const x=S.as[+id];S.as=null;render();return x.f()}
@@ -202,7 +267,16 @@ document.addEventListener('input',e=>{const f=e.target.dataset.f;if(!f||!S.sheet
   if(f==='has')return render();const t=(S.sheet.k==='m'?d.name:d.title).trim();$('#ok').classList.toggle('dis',!t);if(f==='kind')render()});
 
 /* ===== start ===== */
-(async()=>{try{const j=await tx('kv','readonly',s=>s.get('machines'));if(j)S.machines=JSON.parse(j)}catch(e){}
+(async()=>{
+  try {
+    const { data: { session } } = await window.supabase.auth.getSession();
+    if (session) {
+      AuthState.user = session.user;
+      if (window.OneSignalDeferred) { OneSignalDeferred.push(function(OneSignal) { OneSignal.login(session.user.id); }); }
+      const j = await tx('kv','readonly',s=>s.get('machines')); if(j) S.machines = JSON.parse(j);
+    }
+  } catch(e) { console.error('Chyba při načítání session', e); }
+  
   render();
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
