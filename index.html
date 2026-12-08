@@ -34,7 +34,11 @@
   window.ONESIGNAL_APP_ID = 'fef5cb90-2c0e-49df-b234-68ebd750bdd8';
 
   // Inicializace Supabase
-  window.supabase = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+  window.supabase = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY, {
+  auth: {
+    lockAcquireTimeout: 5000
+  }
+});
 
   // Inicializace OneSignal
   window.OneSignalDeferred = window.OneSignalDeferred || [];
