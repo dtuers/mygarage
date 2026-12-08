@@ -100,9 +100,22 @@ function viewAuth(){
 
 function viewHome(){
   const list=S.machines.map(m=>{const nx=nextRem(m);return `<div class="card" data-act="machine" data-id="${m.id}"><div class="cimg">${pic(m.photo,kIcon(m.kind))}</div><div class="crow"><div><div class="h">${esc(m.name)}</div><div class="cap">${ic(kIcon(m.kind),13)}${m.kind} • ${m.notes.length} ${plural(m.notes.length)}</div></div>${nx?`<span class="badge">${ic('bell',12)}${fd(nx)}</span>`:''}</div></div>`}).join('');
+  
+  // Tlačítko pro povolení notifikací (zobrazí se pouze v standalone režimu)
+  const notifButton = standalone ? `
+    <div class="grp" style="margin: 20px 16px;">
+      <div class="rows">
+        <button class="row link" data-act="ask-notif" style="justify-content:center;font-weight:600; background: #e8f0fe; color: #007aff; border-radius: 12px;">
+          ${ic('bell',20)} Povolit oznámení
+        </button>
+      </div>
+      <div class="f" style="text-align:center; margin-top: 6px;">Klikněte pro povolení upozornění na STK a servis.</div>
+    </div>
+  ` : '';
+
   return nav('Moje garáž',{large:1,right:`<button class="ib" data-act="addM">${ic('plusc',30)}</button>`})+
    `${!standalone&&/iphone|ipad/i.test(navigator.userAgent)?`<div class="hint">Pro offline a trvalé uložení dat: Sdílet ⬆︎ → <b>Přidat na plochu</b>.</div>`:''}`+
-   (S.machines.length?`<div class="body">${list}</div>`:`<div class="empty">${ic('car',64)}<h3>Garáž je prázdná</h3><div>Přidej své první auto, sekačku nebo pilu.</div><button class="btn" data-act="addM">Přidat stroj</button></div>`);
+   (S.machines.length?`<div class="body">${list}${notifButton}</div>`:`<div class="empty">${ic('car',64)}<h3>Garáž je prázdná</h3><div>Přidej své první auto, sekačku nebo pilu.</div><button class="btn" data-act="addM">Přidat stroj</button>${notifButton}</div>`);
 }
 function viewMachine(id){const m=M(id);if(!m)return'';
   return nav(m.name,{back:1,right:`<button class="ib" data-act="menuM" data-id="${id}">${ic('dots',26)}</button>`})+
