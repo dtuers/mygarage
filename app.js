@@ -84,9 +84,9 @@ function viewAuth(){
       
       ${AuthState.error ? `<div class="auth-error" style="color: #ff3b30; font-size: 14px; text-align: left;">${esc(AuthState.error)}</div>` : ''}
       
-      <button class="btn" id="auth-submit" ${AuthState.loading ? 'disabled' : ''} style="margin-top: 10px; width: 100%; box-sizing: border-box; padding: 14px; border-radius: 12px; font-weight: 600;">
-        ${AuthState.loading ? 'Zpracovávám…' : (isLogin ? 'Přihlásit se' : 'Zaregistrovat se')}
-      </button>
+      <button type="button" class="btn" id="auth-submit" ${AuthState.loading ? 'disabled' : ''} style="margin-top: 10px; width: 100%; box-sizing: border-box; padding: 14px; border-radius: 12px; font-weight: 600;">
+  ${AuthState.loading ? 'Zpracovávám…' : (isLogin ? 'Přihlásit se' : 'Zaregistrovat se')}
+</button>
     </div>
     
     <p class="auth-switch" style="margin-top: 20px; color: #8e8e93; font-size: 15px;">
