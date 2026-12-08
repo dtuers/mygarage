@@ -35,6 +35,13 @@ const fdt=d=>new Date(d).toLocaleString('cs-CZ',{day:'numeric',month:'short',yea
 const plural=n=>n===1?'poznámka':n>=2&&n<=4?'poznámky':'poznámek';
 const loc=d=>{const x=new Date(d);x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,16)};
 
+// Přidej k ostatním konstantám
+const AuthState = { 
+    user: null, 
+    isLoginView: true, 
+    error: '', 
+    loading: false 
+};
 /* ===== úložiště: IndexedDB (JSON + fotky jako soubory/Blob) ===== */
 const dbp=new Promise((res,rej)=>{const r=indexedDB.open('garaz',1);r.onupgradeneeded=()=>{r.result.createObjectStore('kv');r.result.createObjectStore('img')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});
 const tx=async(st,mode,fn)=>{const d=await dbp;return new Promise((res,rej)=>{const t=d.transaction(st,mode);const q=fn(t.objectStore(st));t.oncomplete=()=>res(q&&q.result);t.onerror=()=>rej(t.error)})};
