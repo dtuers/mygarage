@@ -82,11 +82,11 @@ function viewAuth(){
       <input type="password" id="auth-password" placeholder="Heslo (min. 6 znaků)" autocomplete="${isLogin ? 'current-password' : 'new-password'}" required minlength="6"
              style="padding: 14px; border: 1px solid #e5e5ea; border-radius: 12px; font-size: 17px; outline: none; width: 100%; box-sizing: border-box;">
       
-      ${AuthState.error ? `<div class="auth-error" style="color: #ff3b30; font-size: 14px; text-align: left;">${esc(AuthState.error)}</div>` : ''}
+      ${AuthState.error ? `<div class="auth-error" style="color: #ff3b30; font-size: 14px; text-align: left; font-weight: 600; padding: 10px; background: rgba(255,59,48,0.1); border-radius: 8px;">${esc(AuthState.error)}</div>` : ''}
       
-      <button type="button" class="btn" id="auth-submit" ${AuthState.loading ? 'disabled' : ''} style="margin-top: 10px; width: 100%; box-sizing: border-box; padding: 14px; border-radius: 12px; font-weight: 600;">
-  ${AuthState.loading ? 'Zpracovávám…' : (isLogin ? 'Přihlásit se' : 'Zaregistrovat se')}
-</button>
+      <button type="button" class="btn" id="auth-submit" ${AuthState.loading ? 'disabled' : ''} style="margin-top: 10px; width: 100%; box-sizing: border-box; padding: 14px; border-radius: 12px; font-weight: 600; cursor: pointer;">
+        ${AuthState.loading ? 'Zpracovávám…' : (isLogin ? 'Přihlásit se' : 'Zaregistrovat se')}
+      </button>
     </div>
     
     <p class="auth-switch" style="margin-top: 20px; color: #8e8e93; font-size: 15px;">
@@ -214,20 +214,36 @@ document.addEventListener('click',async e=>{
   if(e.target.id==='auth-submit'){
     e.preventDefault();
     const email=document.getElementById('auth-email').value, password=document.getElementById('auth-password').value;
+    
     if(!email||!password){AuthState.error='Zadejte e-mail a heslo';render();return;}
+    
     AuthState.loading=true; AuthState.error=''; render();
-    let result = AuthState.isLoginView ? await window.supabase.auth.signInWithPassword({email,password}) : await window.supabase.auth.signUp({email,password});
-    AuthState.loading=false;
-    if(result.error){ AuthState.error=result.error.message; render(); }
-    else {
-      if(!AuthState.isLoginView && !result.data.session){
-        AuthState.error='Registrace úspěšná! Zkontrolujte e-mail a potvrďte registraci.'; AuthState.isLoginView=true; render();
-      } else {
-        AuthState.user=result.data.user;
-        if (window.OneSignalDeferred) { OneSignalDeferred.push(function(OneSignal) { OneSignal.login(result.data.user.id); }); }
-        const j = await tx('kv','readonly',s=>s.get('machines')); if (j) S.machines = JSON.parse(j);
+    
+    try {
+        let result;
+        if (AuthState.isLoginView) {
+            result = await window.supabase.auth.signInWithPassword({email,password});
+        } else {
+            result = await window.supabase.auth.signUp({email,password});
+        }
+
+        if(result.error) {
+            AuthState.error = result.error.message;
+        } else {
+            if(!AuthState.isLoginView && !result.data.session){
+                AuthState.error='Registrace úspěšná! Zkontrolujte e-mail a potvrďte registraci.'; 
+                AuthState.isLoginView=true; 
+            } else {
+                AuthState.user=result.data.user;
+                if (window.OneSignalDeferred) { OneSignalDeferred.push(function(OneSignal) { OneSignal.login(result.data.user.id); }); }
+                const j = await tx('kv','readonly',s=>s.get('machines')); if (j) S.machines = JSON.parse(j);
+            }
+        }
+    } catch (err) {
+        AuthState.error = "Chyba sítě: " + err.message;
+    } finally {
+        AuthState.loading=false; 
         render();
-      }
     }
     return;
   }
@@ -238,7 +254,6 @@ document.addEventListener('click',async e=>{
         await window.supabase.auth.signOut(); 
         AuthState.user=null; 
         S.machines=[]; 
-        // Pro jistotu smažeme data z IndexedDB, aby se nepřihlášený uživatel nedostal k datům
         const db = await dbp;
         db.transaction(['kv', 'img'], 'readwrite').objectStore('kv').clear();
         db.transaction(['kv', 'img'], 'readwrite').objectStore('img').clear();
