@@ -14,12 +14,39 @@
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="style.css">
+
+<!-- Supabase SDK -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<!-- OneSignal SDK -->
+<script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
 </head>
 <body>
 <div id="app"></div>
 <input type="file" id="cam" accept="image/*" capture="environment" hidden>
 <input type="file" id="lib" accept="image/*" multiple hidden>
 <input type="file" id="restore" accept="application/json,.json" hidden>
+
+<script>
+  // === KONFIGURACE – ZMĚŇ TYTO HODNOTY ===
+  window.SUPABASE_URL = 'https://TVUJ-PROJEKT.supabase.co';
+  window.SUPABASE_ANON_KEY = 'sb_publishable_1S_byNPIEj8JiWSB-vdLeA_pQscqFAp';
+  window.ONESIGNAL_APP_ID = 'fef5cb90-2c0e-49df-b234-68ebd750bdd8';
+
+  // Inicializace Supabase
+  window.supabase = supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+
+  // Inicializace OneSignal
+  window.OneSignalDeferred = window.OneSignalDeferred || [];
+  OneSignalDeferred.push(function(OneSignal) {
+    OneSignal.init({
+      appId: window.ONESIGNAL_APP_ID,
+      serviceWorkerPath: '/push/onesignal/OneSignalSDKWorker.js',
+      serviceWorkerParam: { scope: '/push/onesignal/' }
+    });
+  });
+</script>
+
 <script src="app.js"></script>
 </body>
 </html>
