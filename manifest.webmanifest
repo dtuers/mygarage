@@ -1,1 +1,0 @@
-{"name":"My Garage","short_name":"My Garage","description":"Offline servisní knížka pro auta a stroje","start_url":"./index.html","scope":"./","display":"standalone","background_color":"#f8f9fb","theme_color":"#f8f9fb","lang":"cs","icons":[{"src":"icon.png","sizes":"192x192 512x512","type":"image/png","purpose":"any maskable"}]}
